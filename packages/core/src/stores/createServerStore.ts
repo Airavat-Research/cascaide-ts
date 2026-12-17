@@ -1,24 +1,25 @@
 import { configureStore, createListenerMiddleware, Middleware } from '@reduxjs/toolkit';
 import workflowReducer from '../workflowSlice';
-import { createServerPersistenceMiddleware } from '../middlewares/serverPersistenceMiddleware';
-import { createServerHydrationMiddleware } from '../middlewares/serverHydrationMiddleware';
+import { createPersistenceMiddleware } from '../middlewares/serverPersistenceMiddleware';
+import { createHydrationMiddleware } from '../middlewares/serverHydrationMiddleware';
 
 import { CascadePersistence } from '../persistence';
 
 
 export const createServerStore = (
   persistor?: CascadePersistence,
-  extraMiddlewares: Middleware[] = [] 
+  extraMiddlewares: Middleware[] = [],
+  env: 'server' | 'worker' = 'server'
 ) => {
   const serverListenerMiddleware = createListenerMiddleware();
-  
+
   const middlewares: Middleware[] = [];
 
   // Persistence and Hydration run first
   if (persistor) {
     middlewares.push(
-      createServerPersistenceMiddleware(persistor),
-      createServerHydrationMiddleware(persistor)
+      createPersistenceMiddleware(persistor, env),
+      createHydrationMiddleware(persistor, env)
     );
   }
 
@@ -37,6 +38,6 @@ export const createServerStore = (
       }).concat(middlewares),
     devTools: process.env.NODE_ENV !== 'production',
   });
-  
+
   return { store, serverListener: serverListenerMiddleware };
 };

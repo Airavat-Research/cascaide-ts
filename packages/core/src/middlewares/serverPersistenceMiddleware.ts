@@ -1,8 +1,11 @@
 // core/middleware/serverPersistenceMiddleware.ts
 
+
 import { Middleware } from '@reduxjs/toolkit';
 import { addActiveNode, removeActiveNode, setError, updateContext } from '../workflowSlice';
 import { CascadePersistence } from '../persistence';
+
+export type MiddlewareEnv = 'server' | 'worker';
 
 // Check for development environment
 const isDev = process.env.NODE_ENV === 'development';
@@ -10,6 +13,7 @@ const isDev = process.env.NODE_ENV === 'development';
 // Retry helper with exponential backoff
 async function retryWithBackoff<T>(
   fn: () => Promise<T>,
+  tag: string,
   maxRetries: number = 3,
   baseDelay: number = 100
 ): Promise<T | null> {
@@ -18,22 +22,25 @@ async function retryWithBackoff<T>(
       return await fn();
     } catch (error) {
       if (attempt === maxRetries) {
-        if (isDev) console.error(`[SERVER MW] ❌ All ${maxRetries} retry attempts failed:`, error);
+        if (isDev) console.error(`${tag} ❌ All ${maxRetries} retry attempts failed:`, error);
         return null;
       }
       const delay = baseDelay * Math.pow(2, attempt - 1);
-      if (isDev) console.warn(`[SERVER MW] ⚠️ Attempt ${attempt} failed, retrying in ${delay}ms...`);
+      if (isDev) console.warn(`${tag} ⚠️ Attempt ${attempt} failed, retrying in ${delay}ms...`);
       await new Promise(resolve => setTimeout(resolve, delay));
     }
   }
   return null;
 }
 
-export const createServerPersistenceMiddleware = (
-  persistor: CascadePersistence
+export const createPersistenceMiddleware = (
+  persistor: CascadePersistence,
+  env: MiddlewareEnv
 ): Middleware => {
+  const tag = `[${env.toUpperCase()} MW]`;
+
   return (store) => (next) => async (action: any) => {
-    
+
     // ========================================
     // ADD ACTIVE NODE
     // ========================================
@@ -51,26 +58,26 @@ export const createServerPersistenceMiddleware = (
           cascadeId,
           userId: userId || contextData.userId,
           nodeName,
-          functionId: initialFunctionId, 
+          functionId: initialFunctionId,
           inputContext: contextData,
-          location: 'server',
+          location: env,
         });
-      });
+      }, tag);
 
       if (!result) {
-        if (isDev) console.error(`[SERVER MW] ❌ Failed to claim node ${nodeId} after retries`);
+        if (isDev) console.error(`${tag} ❌ Failed to claim node ${nodeId} after retries`);
         return; // Return nothing on failure
       }
 
-      if (isDev) console.log(`[SERVER MW] ✅ Claimed node ${nodeId} with FnId: ${result.functionId}`);
+      if (isDev) console.log(`${tag} ✅ Claimed node ${nodeId} with FnId: ${result.functionId}`);
 
       const claimedAction = {
         ...action,
-        meta: { 
-          ...action.meta, 
-          origin: 'server', 
-          functionId: result.functionId, 
-          cascadeId 
+        meta: {
+          ...action.meta,
+          origin: env,
+          functionId: result.functionId,
+          cascadeId
         }
       };
 
@@ -83,20 +90,20 @@ export const createServerPersistenceMiddleware = (
     if (removeActiveNode.match(action)) {
       const { origin, functionId, cascadeId } = action.meta;
       const nodeId = typeof action.payload === 'string' ? action.payload : action.payload.nodeId;
-    
+
       const hasSpawns = (action.payload as { hasSpawns?: boolean }).hasSpawns ?? false;
       const fullOutput = (action.payload as { fullOutput?: any }).fullOutput;
 
       const state = store.getState() as any;
       const node = state.workflow.activeNodes[nodeId];
-      
+
       const finalCascadeId = cascadeId || node?.cascadeId;
       const finalFunctionId = functionId ?? node?.functionId ?? 0;
 
       if (!finalCascadeId || origin) return next(action);
 
       const output = fullOutput || state.workflow.context[finalCascadeId];
-      
+
       const result = await retryWithBackoff(async () => {
         return await persistor.finalizeNodeExecution({
           nodeInstanceId: nodeId,
@@ -104,16 +111,16 @@ export const createServerPersistenceMiddleware = (
           fullOutput: output,
           hasSpawns
         });
-      });
+      }, tag);
 
       if (!result) {
-        if (isDev) console.error(`[SERVER MW] ❌ Failed to finalize node ${nodeId} after retries`);
+        if (isDev) console.error(`${tag} ❌ Failed to finalize node ${nodeId} after retries`);
         return; // Return nothing on failure
       }
 
       const claimedAction = {
         ...action,
-        meta: { ...action.meta, origin: 'server', functionId: finalFunctionId, cascadeId: finalCascadeId }
+        meta: { ...action.meta, origin: env, functionId: finalFunctionId, cascadeId: finalCascadeId }
       };
 
       return next(claimedAction);
@@ -128,7 +135,7 @@ export const createServerPersistenceMiddleware = (
 
       const state = store.getState() as any;
       const node = state.workflow.activeNodes[nodeId];
-      
+
       const finalCascadeId = cascadeId || node?.cascadeId;
       const finalFunctionId = functionId ?? node?.functionId ?? 0;
 
@@ -136,18 +143,18 @@ export const createServerPersistenceMiddleware = (
 
       const result = await retryWithBackoff(async () => {
         return await persistor.markExecutionFailed(nodeId, finalCascadeId, error);
-      });
+      }, tag);
 
       if (!result) {
-        if (isDev) console.error(`[SERVER MW] ❌ Failed to mark node ${nodeId} as failed after retries`);
+        if (isDev) console.error(`${tag} ❌ Failed to mark node ${nodeId} as failed after retries`);
         return; // Return nothing on failure
       }
 
       const claimedAction = {
         ...action,
-        meta: { ...action.meta, origin: 'server', functionId: finalFunctionId, cascadeId: finalCascadeId }
+        meta: { ...action.meta, origin: env, functionId: finalFunctionId, cascadeId: finalCascadeId }
       };
-      
+
       return next(claimedAction);
     }
 
@@ -174,16 +181,16 @@ export const createServerPersistenceMiddleware = (
           updates,
           uiUpdates
         });
-      });
+      }, tag);
 
       if (!result) {
-        if (isDev) console.error(`[SERVER MW] ❌ Failed to record context for cascade ${finalCascadeId} after retries`);
+        if (isDev) console.error(`${tag} ❌ Failed to record context for cascade ${finalCascadeId} after retries`);
         return; // Return nothing on failure
       }
 
       const claimedAction = {
         ...action,
-        meta: { ...action.meta, origin: 'server', functionId: finalFunctionId, cascadeId: finalCascadeId }
+        meta: { ...action.meta, origin: env, functionId: finalFunctionId, cascadeId: finalCascadeId }
       };
 
       return next(claimedAction);

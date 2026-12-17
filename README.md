@@ -4,7 +4,9 @@
 
 Fullstack agent runtime and AI orchestration framework in typescript designed to run anywhere JS/TS can. It was originally built for web applications but works equally well for headless/CLI AI agents and workflows in javascript runtimes.
 
-What it really is is a distributed, observable, durable graph executor. The first split just happens to be client/server, hence full stack.
+What it really is is a distributed, observable, durable graph executor. It runs your agents as graphs, including UI. It currently lets you define nodes that run on client, server and a webworker.
+
+The webworker environment enables you to write nodes that take advantage of browser resources such as OPFS, sandboxed code execution with privacy, etc.
 
 To learn more about how to use Cascaide, check out the [docs](https://www.cascaide-ts.com/docs/introduction). Cascaide was built with developer experience at its core. As you read through the docs, you will see that you can accomplish a surprising amount of work with plain programmatic control. Complexity arises from composing simple primitives and the abstractions will feel familiar.
 

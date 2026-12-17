@@ -14,7 +14,8 @@
   "@cascaide-ts/server-next": ["packages/server-next/src/index.ts"],
   "@cascaide-ts/server-hono": ["packages/server-hono/src/index.ts"],
   "@cascaide-ts/server-fastify": ["packages/server-fastify/src/index.ts"],
-  "@cascaide-ts/server-express": ["packages/server-express/src/index.ts"]
+  "@cascaide-ts/server-express": ["packages/server-express/src/index.ts"],
+  "@cascaide-ts/worker": ["packages/worker/src/index.ts"]
 }
   },
   "files": [],
@@ -27,6 +28,7 @@
     { "path": "packages/server-next" },
     { "path": "packages/server-hono" },
     { "path": "packages/server-fastify" },
-    { "path": "packages/server-express" }
+    { "path": "packages/server-express" },
+    { "path": "packages/worker" }
   ]
 }

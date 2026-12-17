@@ -54,7 +54,7 @@ export interface ClaimRequest {
   nodeName: string;
   functionId: number;
   inputContext: any;
-  location: 'client' | 'server';
+  location: 'client' | 'server' | 'worker';
 }
 
 export interface ClaimResponse {
@@ -65,7 +65,7 @@ export interface ClaimResponse {
 export interface NodeDefinition {
   name: string;
   isUINode: boolean;
-  env: 'client' | 'server';
+  env: 'client' | 'server'| 'worker';
 }
 
 export type Updates = {

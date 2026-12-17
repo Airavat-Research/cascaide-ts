@@ -5,8 +5,9 @@ import React, { useRef } from 'react';
 import { Provider} from 'react-redux';
 import { Middleware } from '@reduxjs/toolkit';
 
+
 export type ClientWorkflowConfig = {
-  clientWorkflowGraph: ClientWorkflowGraph
+  clientWorkflowGraph: ClientWorkflowGraph;
   uiComponentRegistry: { [key: string]: React.ComponentType<any> };
 };
 
@@ -19,8 +20,9 @@ export function WorkflowProvider({
   initialContext = {},
   config,
   actionRelayEndpoint,
-  persistenceEndpoint, 
-  extraMiddlewares = []
+  persistenceEndpoint,
+  extraMiddlewares = [],
+  workerFactory,
 }: {
   children: React.ReactNode;
   initialNodeId: string;
@@ -28,21 +30,22 @@ export function WorkflowProvider({
   initialContext?: any;
   config: ClientWorkflowConfig;
   actionRelayEndpoint: string;
-  persistenceEndpoint?: string; 
-  extraMiddlewares?: Middleware[];  
+  persistenceEndpoint?: string;
+  extraMiddlewares?: Middleware[];
+  /** Creates the worker for env: 'worker' nodes. Omit if you have none. */
+  workerFactory?: () => Worker;
 }) {
   const storeRef = useRef<ReturnType<typeof createClientStore> | null>(null);
 
   if (!storeRef.current) {
-    // createClientStore handles the internal if(persistenceEndpoint) logic
     storeRef.current = createClientStore(
-      config.clientWorkflowGraph, 
-      actionRelayEndpoint, 
-      persistenceEndpoint, 
-      extraMiddlewares
+      config.clientWorkflowGraph,
+      actionRelayEndpoint,
+      persistenceEndpoint,
+      extraMiddlewares,
+      workerFactory
     );
-    
-    // Initializing state
+
     storeRef.current.dispatch(updateContext(initialContext));
     storeRef.current.dispatch(addActiveNode({ nodeId: initialNodeId, nodeName: initialNodeName }));
   }

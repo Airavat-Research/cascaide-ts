@@ -1,6 +1,6 @@
 {
   "name": "create-cascaide-app",
-  "version": "0.1.2",
+  "version": "0.6.0",
   "description": "CLI for cascaide-ts project scaffolding",
   "license": "MIT",
   "main": "./dist/index.cjs",
